@@ -3,8 +3,14 @@
 (function (root) {
   'use strict';
 
-  const SEASON_ID = 21;            // fantacalcio.it interne Saison-ID (2026/27)
-  const SEASON_SLUG = '2026-27';   // für die Noten-URL
+  // Saison: wird beim Laden automatisch von der Live-Seite übernommen (setSeason); das hier ist nur der Startwert
+  let SEASON_ID = 21;              // fantacalcio.it interne Saison-ID
+  let SEASON_SLUG = '2026-27';     // für die Noten-URL, z. B. „2026-27“
+  function setSeason(slug, id) {
+    if (slug && /^\d{4}-\d{2}$/.test(slug)) SEASON_SLUG = slug;
+    if (id && isFinite(id)) SEASON_ID = +id;
+  }
+  const season = () => SEASON_SLUG;
   const BASE = 'https://www.fantacalcio.it';
   const ROLE_ORDER = ['P', 'D', 'C', 'A'];
   const ROLE_NAMES = { P: 'Tor', D: 'Abwehr', C: 'Mittelfeld', A: 'Sturm' };
@@ -312,7 +318,8 @@
         day: (li.querySelector('.day') || {}).textContent || '', hours: (li.querySelector('.hours') || {}).textContent || ''
       });
     });
-    return { matchweek: mw ? +mw : null, seasonId: sid ? +sid : SEASON_ID, fixtures };
+    const sl = (html.match(/\/serie-a\/calendario\/\d+\/(\d{4}-\d{2})\//) || [])[1] || null;
+    return { matchweek: mw ? +mw : null, seasonId: sid ? +sid : SEASON_ID, seasonSlug: sl, fixtures };
   }
 
   /* Minimaler Protobuf-Decoder für LiveMessage (Schema von fantacalcio.it) */
@@ -619,7 +626,7 @@
     return rows;
   }
 
-  root.FC = { SEASON_ID, SEASON_SLUG, BASE, ROLE_ORDER, ROLE_NAMES, ROLE_COUNT, parseWorkbook, pointsToGoals, liveFantavoto,
+  root.FC = { setSeason, season, BASE, ROLE_ORDER, ROLE_NAMES, ROLE_COUNT, parseWorkbook, pointsToGoals, liveFantavoto,
     playerGrade, computeTeam, lastDoneMatchday, findMatch, standings, parseGradesHtml, parseLiveHtml, decodeLive, liveToGrades,
     http, fetchLiveInfo, fetchOfficial, fetchLive, normName, parseUnavailableHtml, matchUnavailable, fetchUnavailable,
     parsePlayerHtml, fetchPlayer, parsePagelleHtml, fetchPagelle, matchForClub, parseQuotazioniHtml, fetchQuotazioni, parseProbabiliHtml, fetchProbabili, pizzaTable };

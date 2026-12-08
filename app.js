@@ -41,6 +41,9 @@
   S.prob = store.get('prob', null);
   if (S.unavList) S.unav = FC.matchUnavailable(S.data, S.unavList);
 
+  /* Zwischenspeicher für berechnete Spieltage – je Saison getrennt */
+  const resKey = md => 'res.' + FC.season() + '.' + md;
+
   /* ---------------- Hilfen ---------------- */
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,7 +113,7 @@
 
   /* ---------------- Daten laden ---------------- */
   async function ensureResult(md) {
-    const cached = store.get('res.' + md, null);
+    const cached = store.get(resKey(md), null);
     if (cached) { S.extra[md] = cached; return; }
     try {
       const off = await FC.fetchOfficial(md);
@@ -119,7 +122,7 @@
         const r = computeGame(md, g, { official: off.grades, live: {} });
         return { h: r.h, a: r.a, hp: r.hp, ap: r.ap, hg: r.hg, ag: r.ag };
       });
-      S.extra[md] = res; store.set('res.' + md, res);
+      S.extra[md] = res; store.set(resKey(md), res);
     } catch (e) { /* später erneut */ }
   }
 
@@ -132,6 +135,7 @@
       const last = FC.lastDoneMatchday(S.data);
       try {
         S.info = await FC.fetchLiveInfo();
+        FC.setSeason(S.info.seasonSlug, S.info.seasonId);   // Saison automatisch (z. B. ab Sommer 2027-28)
       } catch (e) {
         S.error = 'fantacalcio.it nicht erreichbar – bitte Internetverbindung prüfen.';
       }
@@ -164,11 +168,11 @@
         for (let k = last + 1; k < md; k++) await ensureResult(k);
         if (S.officialTeams >= 20 && fx.length && fx.every(f => f.status >= 4)) {
           const res = (S.data.schedule[md] || []).map(g => { const r = computeGame(md, g, S.grades); return { h: r.h, a: r.a, hp: r.hp, ap: r.ap, hg: r.hg, ag: r.ag }; });
-          S.extra[md] = res; store.set('res.' + md, res);
+          S.extra[md] = res; store.set(resKey(md), res);
         }
       }
       // gespeicherte Ergebnisse laden, die noch nicht in der Excel-Datei stehen
-      for (let k = last + 1; k <= maxMd(); k++) if (!S.extra[k]) { const c = store.get('res.' + k, null); if (c) S.extra[k] = c; }
+      for (let k = last + 1; k <= maxMd(); k++) if (!S.extra[k]) { const c = store.get(resKey(k), null); if (c) S.extra[k] = c; }
       S.loading = false; S.updated = new Date();
       render();
       scheduleAuto();
@@ -784,7 +788,7 @@
           <button class="icon-btn dark" data-act="close-sheet" aria-label="Schließen"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
         </header>
         ${status}
-        <section class="sh-sec"><h3>Saison ${esc(prof.season || FC.SEASON_SLUG.replace('-', '/'))}</h3>${stats}</section>
+        <section class="sh-sec"><h3>Saison ${esc(prof.season || FC.season().replace('-', '/'))}</h3>${stats}</section>
         <section class="sh-sec"><h3>Spieltag ${curMd() || ''}${f ? ' · ' + fixtureText(p.c) : ''} ${gradeBadge}</h3>${md}${pag}</section>
       </div>`;
     sh.hidden = false;
@@ -810,7 +814,7 @@
         <p class="muted small">Berechnete Spieltage, die noch nicht in der Excel-Datei stehen, werden gespeichert. Hier kannst du sie löschen und neu berechnen lassen.</p>
         <button class="btn ghost" data-act="clear-cache">Berechnete Ergebnisse löschen</button>
       </section>
-      <p class="foot">Noten: fantacalcio.it (Redazione Fantacalcio) · Saison ${FC.SEASON_SLUG.replace('-', '/')}</p>`;
+      <p class="foot">Noten: fantacalcio.it (Redazione Fantacalcio) · Saison ${FC.season().replace('-', '/')}</p>`;
   }
 
   /* ---------------- Excel-Import ---------------- */
@@ -832,7 +836,7 @@
           S.profiles = {};
           // gespeicherte berechnete Ergebnisse, die jetzt in der Excel stehen, sind überflüssig
           const last = FC.lastDoneMatchday(data);
-          for (let k = 1; k <= last; k++) { store.del('res.' + k); delete S.extra[k]; }
+          for (let k = 1; k <= last; k++) { store.del(resKey(k)); delete S.extra[k]; }
           overlay.remove();
           if (!data.teams.some(t => t.name === S.me)) { S.me = null; store.del('me'); toast('Datei geladen – bitte wähle dein Team'); }
           else toast(`Aktualisiert: ${data.teams.length} Teams, Ergebnisse bis Spieltag ${last}`, 3500);
@@ -862,7 +866,7 @@
     else if (act === 'tlive') { S.tableLive = el.dataset.v === '1'; render(); }
     else if (act === 'import') $('#file-input').click();
     else if (act === 'clear-cache') {
-      for (let k = 1; k <= maxMd(); k++) store.del('res.' + k);
+      for (let k = 1; k <= maxMd(); k++) store.del(resKey(k));
       S.extra = {}; toast('Gelöscht – wird neu berechnet'); refresh();
     }
   });

@@ -1,5 +1,5 @@
 /* Service Worker: App startet auch ohne Netz; neue Versionen kommen beim nächsten Öffnen. */
-const CACHE = 'fantacalcio-v1.4.0';
+const CACHE = 'fantacalcio-v1.4.1';
 const SHELL = ['./', './index.html', './app.css', './app.js', './core.js', './data.js', './xlsx.full.min.js',
   './manifest.json', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 
