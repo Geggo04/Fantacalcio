@@ -38,6 +38,7 @@
   };
   if (S.me && !S.data.teams.some(t => t.name === S.me)) S.me = null;
   S.unavList = store.get('unav', null);
+  S.prob = store.get('prob', null);
   if (S.unavList) S.unav = FC.matchUnavailable(S.data, S.unavList);
 
   /* ---------------- Hilfen ---------------- */
@@ -139,6 +140,10 @@
         catch (e) { S.unavList = S.unavList || store.get('unav', null); }
       }
       if (S.unavList) S.unav = FC.matchUnavailable(S.data, S.unavList);
+      if (!S.error && (!S.prob || Date.now() - S.prob.t > 20 * 60000)) {
+        try { S.prob = { t: Date.now(), p: await FC.fetchProbabili() }; store.set('prob', S.prob); }
+        catch (e) { S.prob = S.prob || store.get('prob', null); }
+      }
       let md = (S.info && S.info.matchweek && S.data.schedule[S.info.matchweek]) ? S.info.matchweek : Math.min(last + 1, maxMd());
       if (md !== S.md) { S.grades = { official: {}, live: {} }; S.officialTeams = 0; S.liveMatches = []; }
       S.md = md;
@@ -319,10 +324,25 @@
     return out.join('');
   }
 
+  /* Einsatzwahrscheinlichkeit (Probabili formazioni) – nur vor dem Anpfiff des aktuellen Spieltags */
+  function probOf(id) { return S.prob && S.prob.p ? (id in S.prob.p ? S.prob.p[id] : null) : undefined; }
+  function showProb(club) {
+    if (!isCur() || !S.prob) return false;
+    const f = fixtureFor(club);
+    return !f || f.status === 0;
+  }
+  function probClass(v) { return v == null ? 'none' : v >= 75 ? 'hi' : v >= 50 ? 'mid' : 'lo'; }
+  function probBadge(p) {
+    if (!showProb(p.club)) return '';
+    const v = probOf(p.id);
+    if (v === undefined) return '';
+    return `<i class="prob ${probClass(v)}" title="Einsatzwahrscheinlichkeit">${v == null ? '–' : v + '%'}</i>`;
+  }
+
   function playerRow(p) {
     return `<div class="pl${p.inTop ? ' top' : ''}${p.counts ? '' : ' nocount'}" data-act="player" data-id="${p.id}" role="button">
       <div class="pl-main">
-        <div class="pl-name">${statusIcons(p.id)}${esc(p.name)}${p.captain ? '<span class="cap" title="Kapitän">K</span>' : ''}<span class="evs">${eventIcons(p)}</span></div>
+        <div class="pl-name">${statusIcons(p.id)}${probBadge(p)}${esc(p.name)}${p.captain ? '<span class="cap" title="Kapitän">K</span>' : ''}<span class="evs">${eventIcons(p)}</span></div>
         <div class="pl-sub">${fixtureText(p.club)}</div>
       </div>
       ${badge(p)}
@@ -358,6 +378,15 @@
       }
       if (mg && mg.error) pastNote += '<div class="notice warn">Noten dieses Spieltags konnten nicht geladen werden.</div>';
     }
+    // Vor dem Anpfiff: nach Einsatzwahrscheinlichkeit sortieren, voraussichtliche Startelf hervorheben
+    if (st.key === 'next' && cur && S.prob) {
+      for (const T of [L, R]) for (const role of FC.ROLE_ORDER) {
+        const g = T.groups[role];
+        const pv = x => { const v = probOf(x.id); return v == null ? -1 : v; };
+        g.players.sort((a, b) => pv(b) - pv(a) || a.name.localeCompare(b.name));
+        g.players.forEach((x, i) => { x.inTop = i < FC.ROLE_COUNT[role] && pv(x) > 0; });
+      }
+    }
     const sections = FC.ROLE_ORDER.map(role => {
       const l = L.groups[role], rr = R.groups[role];
       const n = FC.ROLE_COUNT[role];
@@ -388,6 +417,7 @@
         <div class="tt-row goals"><span>${lg}</span><span class="tt-l">Tore</span><span>${rg}</span></div>
       </section>
       ${legend()}
+      ${S.prob && isCur() && st.key !== 'done' ? '<div class="legend"><span><i class="prob hi">90%</i>Startelf wahrscheinlich</span><span><i class="prob mid">60%</i>unsicher</span><span><i class="prob lo">20%</i>eher Bank</span></div>' : ''}
       <p class="foot">Gezählt werden 1 Torwart, 4 Verteidiger, 4 Mittelfeldspieler und 2 Stürmer (hervorgehoben). Kapitän (K) +0,5, Torwart mit weißer Weste +1.</p>`;
   }
 
@@ -725,7 +755,13 @@
       md = `<table class="bd">${bd.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v == null ? '' : (v > 0 && !plain(l) ? '+' : '') + fmt(v)}</td></tr>`).join('')}
         <tr class="sum"><td>Punkte${g.state === 'live' ? ' (live)' : ''}</td><td>${fmtPts(g.pts)}</td></tr></table>
         ${capOf.length ? `<p class="muted small">Kapitän bei ${capOf.map(esc).join(', ')}: dort +0,5.</p>` : ''}`;
-    } else if (curMd() > S.md || (f && f.status === 0)) md = '<p class="muted small">Spiel noch nicht begonnen.</p>';
+    } else if (curMd() > S.md || (f && f.status === 0)) {
+      const v = isCur() ? probOf(id) : undefined;
+      md = v === undefined ? '<p class="muted small">Spiel noch nicht begonnen.</p>'
+        : `<div class="prob-line"><span>Einsatzchance laut Probabili formazioni</span><b class="prob ${probClass(v)}">${v == null ? 'nicht im Kader' : v + '%'}</b></div>
+           <div class="prob-bar"><i class="${probClass(v)}" style="width:${v || 0}%"></i></div>
+           <p class="muted small">${v == null ? 'fantacalcio.it führt ihn für diesen Spieltag nicht in der voraussichtlichen Aufstellung.' : v >= 75 ? 'Voraussichtlich in der Startelf.' : v >= 50 ? 'Ballottaggio – Startelf unsicher.' : 'Eher auf der Bank.'}</p>`;
+    }
     else md = '<p class="muted small">Noch keine Note.</p>';
 
     let pag = '';

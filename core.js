@@ -544,6 +544,28 @@
     return parseQuotazioniHtml(r.body);
   }
 
+  /* Probabili formazioni: {id: Prozent} – Einsatzwahrscheinlichkeit für den nächsten Spieltag */
+  function parseProbabiliHtml(html, DOMParserImpl) {
+    const doc = new (DOMParserImpl || DOMParser)().parseFromString(html, 'text/html');
+    const out = {};
+    doc.querySelectorAll('li.player-item').forEach(li => {
+      const a = li.querySelector('a.player-link');
+      const bar = li.querySelector('[aria-valuenow]');
+      const txt = (li.querySelector('.progress-value') || {}).textContent || '';
+      if (!a) return;
+      const id = parseInt(a.getAttribute('href').split('/').pop(), 10);
+      let v = bar ? parseInt(bar.getAttribute('aria-valuenow'), 10) : parseInt(txt, 10);
+      if (isFinite(id) && isFinite(v)) out[id] = v;
+    });
+    return out;
+  }
+
+  async function fetchProbabili() {
+    const r = await http('GET', BASE + '/probabili-formazioni-serie-a');
+    if (r.status !== 200) throw new Error('Probabili: HTTP ' + r.status);
+    return parseProbabiliHtml(r.body);
+  }
+
   /* Partie eines Vereins in der Liste von parseGradesHtml finden */
   function matchForClub(matches, club) {
     const c = normName(club).replace(/[^a-z0-9]+/g, '-');
@@ -600,5 +622,5 @@
   root.FC = { SEASON_ID, SEASON_SLUG, BASE, ROLE_ORDER, ROLE_NAMES, ROLE_COUNT, parseWorkbook, pointsToGoals, liveFantavoto,
     playerGrade, computeTeam, lastDoneMatchday, findMatch, standings, parseGradesHtml, parseLiveHtml, decodeLive, liveToGrades,
     http, fetchLiveInfo, fetchOfficial, fetchLive, normName, parseUnavailableHtml, matchUnavailable, fetchUnavailable,
-    parsePlayerHtml, fetchPlayer, parsePagelleHtml, fetchPagelle, matchForClub, parseQuotazioniHtml, fetchQuotazioni, pizzaTable };
+    parsePlayerHtml, fetchPlayer, parsePagelleHtml, fetchPagelle, matchForClub, parseQuotazioniHtml, fetchQuotazioni, parseProbabiliHtml, fetchProbabili, pizzaTable };
 })(typeof window !== 'undefined' ? window : globalThis);

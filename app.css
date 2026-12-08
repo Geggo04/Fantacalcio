@@ -353,3 +353,17 @@ body.noscroll { overflow: hidden; }
 .usage-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .usage .tit { background: var(--brand); } .usage .ent { background: #e8b10e; } .usage .inf { background: #dc2626; }
 .usage .squ { background: #7c3aed; } .usage .inu { background: var(--muted); }
+
+/* ---------- Einsatzwahrscheinlichkeit ---------- */
+.prob { display: inline-block; font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 5px; margin-right: 4px; vertical-align: 1px; font-variant-numeric: tabular-nums; }
+.prob.hi { background: var(--live-bg); color: var(--live-ink); }
+.prob.mid { background: #fff1c2; color: #7a5300; }
+.prob.lo { background: #fde0de; color: #a32019; }
+.prob.none { background: var(--none-bg); color: var(--none-ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .prob.mid { background: #3b2f12; color: #f5d48a; } :root:not([data-theme="light"]) .prob.lo { background: #3d1614; color: #fca5a5; } }
+.prob-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.prob-line .prob { font-size: 14px; padding: 3px 8px; }
+.prob-bar { height: 8px; border-radius: 6px; background: var(--none-bg); overflow: hidden; margin: 8px 0 6px; }
+.prob-bar i { display: block; height: 100%; }
+.prob-bar i.hi { background: var(--live); } .prob-bar i.mid { background: #e8b10e; } .prob-bar i.lo { background: #dc2626; }
+.legend .prob { margin-right: 2px; }
